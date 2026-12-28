@@ -1,0 +1,272 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array,multirow}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{placeins}
+\renewcommand{\arraystretch}{1.08}
+\title{Estudio Comparativo y Análisis de Eficiencia de\\ Arquitecturas Convolucionales y Aprendizaje por\\ Transferencia para la Clasificación Automatizada de\\ Residuos Sólidos Urbanos}
+% Disposición de autores según la segunda entrega: dos arriba y uno debajo.
+\author{\IEEEauthorblockN{%
+\begin{tabular}{@{}c@{\hspace{1.1em}}c@{}}
+\begin{minipage}[t]{0.465\textwidth}\centering
+Brenda Lucia Mayhuire Chacon\\[-1pt]
+{\footnotesize\itshape Escuela Profesional de Ingeniería Informática y de Sistemas}\\[-1pt]
+{\footnotesize\itshape Universidad Nacional de San Antonio Abad del Cusco}\\[-1pt]
+{\footnotesize Cusco, Perú}\\[-1pt]
+{\footnotesize 231445@unsaac.edu.pe}
+\end{minipage}
+&
+\begin{minipage}[t]{0.465\textwidth}\centering
+Yamir Wagner Florez Vega\\[-1pt]
+{\footnotesize\itshape Escuela Profesional de Ingeniería Informática y de Sistemas}\\[-1pt]
+{\footnotesize\itshape Universidad Nacional de San Antonio Abad del Cusco}\\[-1pt]
+{\footnotesize Cusco, Perú}\\[-1pt]
+{\footnotesize 231442@unsaac.edu.pe}
+\end{minipage}\\[1.35em]
+\begin{minipage}[t]{0.465\textwidth}\centering
+Adel Alejandro Merma Ccarhuarupay\\[-1pt]
+{\footnotesize\itshape Escuela Profesional de Ingeniería Informática y de Sistemas}\\[-1pt]
+{\footnotesize\itshape Universidad Nacional de San Antonio Abad del Cusco}\\[-1pt]
+{\footnotesize Cusco, Perú}\\[-1pt]
+{\footnotesize 231446@unsaac.edu.pe}
+\end{minipage}
+&
+\end{tabular}}}
+\begin{document}
+\maketitle
+\begin{abstract}
+Se compararon cinco redes neuronales convolucionales para clasificar residuos sólidos urbanos mediante imágenes RGB: una CNN propia entrenada desde cero, ResNet-18, VGG-16, MobileNetV3-Small y EfficientNet-B0. El conjunto experimental reunió 15\,515 imágenes de 12 clases, con división estratificada del 70\,\% para entrenamiento, 15\,\% para validación y 15\,\% para prueba. Los modelos se evaluaron sobre las mismas 2\,328 imágenes de prueba, bajo tres épocas, Adam y entropía cruzada. Los cuatro modelos profundos reutilizaron extractores preentrenados en ImageNet y mantuvieron congelados sus parámetros, entrenando únicamente el clasificador final. EfficientNet-B0 obtuvo la mayor exactitud (96,09\,\%) y F1 macro (94,98\,\%), seguido de MobileNetV3-Small (94,24\,\%; 92,41\,\%). Esta última arquitectura presentó la menor huella de almacenamiento entre las preentrenadas (5,97 MB). La CNN desde cero registró 66,58\,\% de exactitud y 58,77\,\% de F1 macro. El análisis por clase reveló que las categorías \textit{plastic}, \textit{white-glass} y \textit{metal} requieren atención adicional, según la arquitectura. Los resultados respaldan el aprendizaje por transferencia y muestran el compromiso entre exactitud y tamaño del modelo; no equivalen todavía a una validación industrial en tiempo real.
+\end{abstract}
+\begin{IEEEkeywords}
+Visión computacional, residuos sólidos, clasificación multiclase, transferencia de aprendizaje, EfficientNet-B0, MobileNetV3-Small, ResNet-18, VGG-16, PyTorch.
+\end{IEEEkeywords}
+\section{Introducción}
+La clasificación automatizada de residuos constituye una línea de investigación relevante para apoyar la segregación y la recuperación de materiales. En fotografías de desechos aparecen dificultades relacionadas con variaciones de textura, color, estado de conservación, iluminación y similitud visual entre categorías. Una botella transparente de plástico, por ejemplo, puede compartir apariencia con un recipiente de vidrio; además, las categorías tienen frecuencias muy diferentes dentro de un conjunto de datos. Estos factores demandan evaluar no solo la exactitud global sino el comportamiento por clase.
+
+Las redes neuronales convolucionales (CNN) aprenden representaciones visuales jerárquicas sin depender exclusivamente de características diseñadas manualmente. Sin embargo, entrenar una CNN desde cero puede exigir más observaciones y optimización. El aprendizaje por transferencia reutiliza características previamente aprendidas, por ejemplo en ImageNet, adaptando el clasificador a nuevas categorías \cite{pan2010,deng2009}. 
+
+La segunda etapa de este proyecto comparó una CNN sencilla, ResNet-18 y VGG-16. En esta ampliación se incorporan MobileNetV3-Small y EfficientNet-B0, seleccionadas para explorar la relación entre rendimiento predictivo y eficiencia computacional. A diferencia de un sistema de detección o segmentación, el experimento aborda \emph{clasificación de una fotografía completa} en una de 12 categorías; no localiza automáticamente cada objeto dentro de escenas con varios residuos.
+
+\subsection{Objetivos y preguntas de investigación}
+El objetivo principal es comparar cinco arquitecturas CNN bajo un protocolo de datos y evaluación común, identificando el rendimiento por clase y el costo de entrenamiento, inferencia y almacenamiento. Se plantean las preguntas siguientes: (PI1) ¿cómo difiere una CNN entrenada desde cero frente a extractores congelados? (PI2) ¿cuál es la arquitectura de mayor desempeño en prueba? (PI3) ¿qué alternativa ofrece mejor compromiso entre exactitud y tamaño? (PI4) ¿qué clases concentran los errores restantes?
+
+\section{Fundamento teórico y trabajos relacionados}
+\subsection{Clasificación de residuos y transferencia}
+El trabajo de Yang y Thung \cite{yang2016} introdujo un referente académico de clasificación de residuos; TACO abordó anotaciones de basura en entornos más heterogéneos \cite{proenca2020}. Las condiciones específicas de adquisición y anotación de imágenes cambian entre bases de datos, por lo que sus cifras no deben compararse directamente con las nuestras.
+
+Sea $f_\theta(x)$ un extractor de características, y $g_\phi$ un clasificador de 12 salidas. Bajo el esquema de extracción congelada, $\theta$ permanece fijo y se optimiza solamente $\phi$ para minimizar la entropía cruzada:
+\begin{equation}
+\mathcal L=-\frac{1}{B}\sum_{i=1}^{B}\log\frac{\exp(z_{i,y_i})}{\sum_{c=1}^{12}\exp(z_{i,c})}.
+\label{eq:loss}
+\end{equation}
+Este protocolo permite analizar el beneficio inmediato de representaciones preentrenadas, pero no equivale a ajustar todas las capas mediante \textit{fine-tuning}.
+
+\subsection{Arquitecturas comparadas}
+\textbf{CNN sencilla:} se implementaron tres bloques con convoluciones de $3\times3$, ReLU y MaxPooling, con 32, 64 y 128 canales, respectivamente. Un agrupamiento promedio global precede a una capa lineal de 12 salidas. Es la referencia sin preentrenamiento.
+
+\textbf{ResNet-18:} emplea conexiones residuales que permiten transportar información mediante atajos de identidad, facilitando el aprendizaje de representaciones profundas \cite{he2016}. Se reemplazó su capa totalmente conectada por una de 12 salidas.
+
+\textbf{VGG-16:} organiza convoluciones $3\times3$ en bloques secuenciales; utiliza un clasificador denso de gran tamaño \cite{simonyan2015}. Se sustituyó únicamente la última capa del clasificador.
+
+\textbf{MobileNetV3-Small:} combina operaciones convolucionales eficientes con estrategias de diseño orientadas a redes compactas, incluidas convoluciones separables y bloques invertidos \cite{howard2019}. Se reemplazó su última capa lineal por 12 salidas.
+
+\textbf{EfficientNet-B0:} utiliza un diseño de referencia que equilibra dimensiones de red y emplea bloques eficientes; la familia EfficientNet propone escalamiento compuesto \cite{tan2019}. Se sustituyó la última capa lineal por 12 salidas.
+
+La comparación incluye modelos preentrenados de capacidades y diseños diferentes; los pesos descargados de torchvision se entrenaron originalmente en conjuntos externos, mientras que la CNN propia comenzó con pesos inicializados para el nuevo problema.
+
+\section{Metodología experimental}
+\subsection{Conjunto de datos y partición}
+Se utilizaron 15\,515 fotografías RGB de 12 categorías. La división estratificada (\texttt{random\_state=42}) preserva, en lo posible, las proporciones por categoría: 10\,860 imágenes para entrenamiento, 2\,327 para validación y 2\,328 para prueba. No se comparten rutas entre conjuntos. La Tabla~\ref{tab:dataset} documenta la distribución obtenida directamente del notebook.
+
+\begin{table}[t]
+\centering\caption{Distribución de imágenes por categoría}\label{tab:dataset}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}\toprule
+Categoría & Train & Val & Test & Total \\\midrule
+Battery & 661 & 141 & 142 & 944 \\
+Biological & 689 & 147 & 148 & 984 \\
+Brown-glass & 425 & 91 & 91 & 607 \\
+Cardboard & 624 & 133 & 134 & 891 \\
+Clothes & 3727 & 799 & 799 & 5325 \\
+Green-glass & 440 & 95 & 94 & 629 \\
+Metal & 538 & 116 & 115 & 769 \\
+Paper & 735 & 157 & 158 & 1050 \\
+Plastic & 606 & 129 & 130 & 865 \\
+Shoes & 1384 & 296 & 297 & 1977 \\
+Trash & 488 & 105 & 104 & 697 \\
+White-glass & 543 & 118 & 116 & 777 \\\midrule
+\textbf{Total} & \textbf{10860} & \textbf{2327} & \textbf{2328} & \textbf{15515}\\\bottomrule
+\end{tabular}
+\end{table}
+
+El desbalance es significativo: \textit{clothes} reúne 5\,325 imágenes, mientras que \textit{brown-glass} tiene 607. Por ello, además del \textit{accuracy}, se reportan macro-promedios que dan igual importancia a cada clase.
+
+\subsection{Preprocesamiento común}
+Cada imagen se convierte a RGB y se adapta proporcionalmente a un lienzo $256\times256$ mediante \texttt{ImageOps.pad}, con relleno $(114,114,114)$, para evitar deformar su relación de aspecto. Posteriormente se redimensiona a $224\times224$, se transforma en tensor y se normaliza por canal con la media $(0{,}485,0{,}456,0{,}406)$ y desviación $(0{,}229,0{,}224,0{,}225)$ de ImageNet. El mismo procedimiento se utilizó en entrenamiento, validación y prueba. No se empleó aumento de datos adicional en las transformaciones verificadas.
+
+\subsection{Configuración de entrenamiento}
+Los experimentos se ejecutaron en Google Colab con una GPU NVIDIA Tesla T4 y PyTorch/torchvision. Se mantuvieron un tamaño de lote de 16, tres épocas por modelo, entropía cruzada y Adam con tasa de aprendizaje $10^{-3}$. Se utilizó el mismo conjunto de prueba de 2\,328 imágenes para los cinco modelos. Para ResNet-18, VGG-16, MobileNetV3-Small y EfficientNet-B0 se congelaron los extractores preentrenados y se entrenaron las nuevas capas de clasificación; en las capas BatchNorm congeladas se conservó el modo de evaluación durante la optimización. Al término de cada época se seleccionó el checkpoint con mayor exactitud de validación. El conjunto de prueba se reservó para la evaluación final.
+
+La configuración mantiene comparabilidad práctica para este protocolo corto, aunque no garantiza igual oportunidad de convergencia entre arquitecturas ni descarta variación entre semillas. El experimento implementa una partición estratificada, no validación cruzada ni múltiples repeticiones independientes.
+
+\subsection{Trazabilidad del procedimiento en Google Colab}
+La implementación se organizó como cuaderno reproducible con las siguientes fases: (i) montaje de Google Drive y extracción de \texttt{archive.zip}; (ii) enumeración de fotografías y asignación consistente de índices de clase; (iii) partición estratificada en conjuntos de entrenamiento, validación y prueba; (iv) construcción de transformaciones de imagen y \texttt{DataLoader}; (v) definición y entrenamiento de las tres redes iniciales; (vi) incorporación y entrenamiento de MobileNetV3-Small y EfficientNet-B0; (vii) evaluación global y por clase; y (viii) exportación de tablas, figuras y archivos de pesos. El modelo DenseNet-121 se exploró adicionalmente durante el desarrollo, pero se excluyó del análisis final al establecerse que la ampliación requería solo dos arquitecturas nuevas.
+
+La función \texttt{entrenar\_modelo} registró \texttt{loss} y exactitud sobre entrenamiento y validación en cada época. La función de evaluación aplicó \texttt{argmax} a las puntuaciones de las 12 clases y comparó las etiquetas predichas con las reales. Las métricas se obtuvieron con \texttt{accuracy\_score} y \texttt{precision\_recall\_fscore\_support} de scikit-learn; se generó además el reporte de clasificación por clase. Los pesos seleccionados se guardaron en el directorio \texttt{Comparacion\_Modelos\_CNN} de Drive y la tabla final se exportó como \texttt{comparacion\_5\_modelos.csv}.
+
+Los tiempos de entrenamiento y prueba corresponden a la ejecución medida en Colab y pueden variar según la sesión, la carga de GPU, el acceso a datos y el tamaño de lote. La comparación de tamaño se basa en los archivos de pesos guardados: los valores de CNN sencilla, ResNet-18 y VGG-16 se recuperaron del registro de la segunda entrega, y los dos modelos nuevos se midieron desde sus archivos guardados. Este detalle se conserva explícito para no presentar cifras de diferente procedencia como una medición única.
+
+\subsection{Métricas}
+Con $TP_c$, $FP_c$ y $FN_c$ para la clase $c$, se emplearon:
+\begin{align}
+P_c&=\frac{TP_c}{TP_c+FP_c}, & R_c&=\frac{TP_c}{TP_c+FN_c},\\
+F1_c&=\frac{2P_cR_c}{P_c+R_c}, & F1_{macro}&=\frac1{12}\sum_{c=1}^{12}F1_c.
+\end{align}
+Se informó además el \textit{accuracy} como proporción total de aciertos, así como los macro-promedios de precisión y recall. Los tiempos de inferencia corresponden al recorrido del conjunto de prueba completo en Colab; su cociente entre 2\,328 es una latencia promedio \emph{aproximada} por imagen dentro del proceso por lotes, no una medida aislada de inferencia en dispositivo final. Los tamaños de pesos de los tres modelos originales se recuperaron del artículo anterior, mientras que los de MobileNetV3-Small y EfficientNet-B0 se midieron en los archivos guardados.
+
+\section{Resultados}
+\subsection{Rendimiento global en prueba}
+La Tabla~\ref{tab:main} reúne el resultado de la ejecución actual (incluida la CNN sencilla actualizada a 66,58\,\%). EfficientNet-B0 obtuvo el mayor \textit{accuracy} (96,09\,\%) y F1 macro (94,98\,\%). MobileNetV3-Small alcanzó 94,24\,\% y 92,41\,\%, respectivamente. La Figura~\ref{fig:metricas} resume las cuatro métricas principales.
+
+\begin{table*}[t]
+\centering\caption{Comparación final de cinco modelos sobre 2\,328 imágenes de prueba. Los tiempos son de la ejecución actual.}\label{tab:main}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Arquitectura & Acc. (\%) & Prec. macro (\%) & Recall macro (\%) & F1 macro (\%) & Entren. (s) & Test (s) & ms/imagen & Pesos (MB)\\\midrule
+CNN sencilla & 66,58 & 63,30 & 57,01 & 58,77 & 239,27 & 13,42 & 5,77 & 0,38\\
+ResNet-18 & 93,60 & 91,13 & 91,30 & 90,99 & 235,67 & 13,78 & 5,92 & 44,80\\
+VGG-16 & 93,08 & 90,89 & 90,76 & 90,71 & 271,67 & 16,01 & 6,88 & 537,20\\
+MobileNetV3-Small & 94,24 & 92,63 & 92,30 & 92,41 & 233,15 & 13,76 & 5,91 & 5,97\\
+\textbf{EfficientNet-B0} & \textbf{96,09} & \textbf{95,01} & \textbf{94,99} & \textbf{94,98} & 236,72 & 13,92 & 5,98 & 15,64\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{fig_1_metricas.png}
+\caption{Comparación de \textit{accuracy}, precisión macro, recall macro y F1 macro sobre el conjunto de prueba. Datos extraídos de las salidas y la tabla corregida de Colab.}\label{fig:metricas}
+\end{figure}
+
+EfficientNet-B0 mejoró 2,49 puntos porcentuales la exactitud de ResNet-18 y 29,51 puntos la de la CNN sencilla bajo las condiciones evaluadas. Su F1 macro superó el de MobileNetV3-Small por 2,57 puntos, lo que indica un rendimiento promedio por clase también superior. Estas diferencias son descriptivas; sin múltiples repeticiones y pruebas pareadas no se afirma significación estadística.
+
+\subsection{Convergencia en tres épocas}
+La Figura~\ref{fig:convergencia} presenta los registros de validación recuperados de los entrenamientos en el notebook. EfficientNet-B0 mejoró su exactitud de validación de 94,76\,\% en la primera época a 95,75\,\% en la tercera. MobileNetV3-Small pasó de 93,17\,\% a 93,85\,\%. En comparación, la CNN sencilla avanzó de 53,29\,\% a 64,85\,\%, mostrando que su aprendizaje continuaba al finalizar el presupuesto de tres épocas. El resultado observado no implica que esta arquitectura haya alcanzado su techo de rendimiento.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{fig_2_convergencia.png}
+\caption{Exactitud y pérdida de validación por época; curvas reconstruidas con valores impresos por el notebook.}\label{fig:convergencia}
+\end{figure}
+
+\subsection{Resultados por categoría}
+Los registros de clasificación por clase muestran que \textit{plastic} es uno de los retos persistentes. En EfficientNet-B0 presentó recall de 0,87 y F1 de 0,90, frente a 0,85 y 0,83 en MobileNetV3-Small. Para \textit{white-glass}, EfficientNet-B0 obtuvo F1 de 0,91 y MobileNetV3-Small de 0,88; en \textit{metal} los valores fueron 0,93 y 0,86. No obstante, ambas redes superan claramente el F1 de \textit{metal} de la CNN sencilla (0,21), y obtienen desempeños altos en \textit{clothes} y \textit{biological}. La Figura~\ref{fig:clases} muestra el F1 reportado en Colab para las doce categorías de los dos nuevos modelos.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{fig_3_f1_clase.png}
+\caption{F1 por clase de MobileNetV3-Small y EfficientNet-B0; valores del \texttt{classification\_report} guardado en el notebook (redondeados a dos decimales).}\label{fig:clases}
+\end{figure}
+
+\begin{table}[t]
+\centering\caption{F1 por categoría de los modelos nuevos}\label{tab:classes}
+\footnotesize\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrr}\toprule
+Categoría & Soporte & MobileNetV3 & EfficientNet-B0\\\midrule
+Battery & 142 & 0,94 & 0,98\\
+Biological & 148 & 0,97 & 0,98\\
+Brown-glass & 91 & 0,94 & 0,95\\
+Cardboard & 134 & 0,94 & 0,95\\
+Clothes & 799 & 0,98 & 0,98\\
+Green-glass & 94 & 0,97 & 0,97\\
+Metal & 115 & 0,86 & 0,93\\
+Paper & 158 & 0,91 & 0,93\\
+Plastic & 130 & 0,83 & 0,90\\
+Shoes & 297 & 0,95 & 0,96\\
+Trash & 104 & 0,91 & 0,95\\
+White-glass & 116 & 0,88 & 0,91\\\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Comparación detallada de las cinco arquitecturas por clase}
+La Tabla~\ref{tab:allclass} presenta el F1 de cada categoría para las cinco arquitecturas. Los valores son los promedios armónicos de precisión y recuperación reportados por \texttt{classification\_report} y se muestran con el redondeo de dos decimales disponible en las salidas. Permiten detectar casos donde la exactitud agregada oculta deficiencias de una clase minoritaria. Por ejemplo, el F1 de \textit{metal} pasa de 0,21 con la CNN sencilla a 0,93 con EfficientNet-B0; el de \textit{plastic}, de 0,49 a 0,90. EfficientNet-B0 también mejora \textit{white-glass} frente a ResNet-18 (0,91 frente a 0,80). Estos resultados son descriptivos de la partición examinada y deben interpretarse con sus soportes muestrales.
+
+\begin{table*}[t]
+\centering\caption{F1 por clase en el mismo conjunto de prueba; los valores conservan el redondeo reportado por scikit-learn.}\label{tab:allclass}
+\footnotesize\setlength{\tabcolsep}{7pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Categoría & Soporte & CNN sencilla & ResNet-18 & VGG-16 & MobileNetV3-Small & EfficientNet-B0 \\\midrule
+Battery & 142 & 0,60 & 0,95 & 0,94 & 0,94 & \textbf{0,98}\\
+Biological & 148 & 0,66 & 0,97 & 0,94 & 0,97 & \textbf{0,98}\\
+Brown-glass & 91 & 0,66 & 0,91 & 0,91 & 0,94 & \textbf{0,95}\\
+Cardboard & 134 & 0,74 & 0,93 & 0,91 & 0,94 & \textbf{0,95}\\
+Clothes & 799 & 0,85 & \textbf{0,99} & 0,98 & 0,98 & 0,98\\
+Green-glass & 94 & 0,79 & 0,95 & 0,90 & \textbf{0,97} & \textbf{0,97}\\
+Metal & 115 & 0,21 & 0,85 & 0,86 & 0,86 & \textbf{0,93}\\
+Paper & 158 & 0,60 & 0,90 & 0,89 & 0,91 & \textbf{0,93}\\
+Plastic & 130 & 0,49 & 0,77 & 0,81 & 0,83 & \textbf{0,90}\\
+Shoes & 297 & 0,43 & 0,95 & 0,94 & 0,95 & \textbf{0,96}\\
+Trash & 104 & 0,57 & 0,94 & 0,94 & 0,91 & \textbf{0,95}\\
+White-glass & 116 & 0,46 & 0,80 & 0,86 & 0,88 & \textbf{0,91}\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Matrices de confusión: modelos originales}
+La Figura~\ref{fig:confusiones} conserva las matrices de confusión generadas por la ejecución actual del notebook para la CNN sencilla, ResNet-18 y VGG-16. La diagonal principal indica aciertos; los elementos fuera de ella, confusiones. En la CNN sencilla, las categorías minoritarias sufren mayor deterioro, por ejemplo \textit{metal} (recall 0,15) y \textit{plastic} (0,41). ResNet-18 incrementa esas recuperaciones a 0,97 y 0,68; VGG-16 a 0,88 y 0,85. Para las dos arquitecturas nuevas solo se dispuso de los reportes por clase, por lo que no se presentan matrices de confusión nuevas inventadas a partir de esos resúmenes. Para publicarlas en un futuro se deberán exportar las predicciones individuales de test.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.325\textwidth]{matriz_original_1.png}\hfill
+\includegraphics[width=.325\textwidth]{matriz_original_2.png}\hfill
+\includegraphics[width=.325\textwidth]{matriz_original_3.png}
+\caption{Matrices de confusión producidas en Colab para (a) CNN sencilla, (b) ResNet-18 y (c) VGG-16 sobre el conjunto de prueba. Imágenes recuperadas de las salidas originales del notebook, no estimaciones.}\label{fig:confusiones}
+\end{figure*}
+
+\subsection{Eficiencia computacional y almacenamiento}
+MobileNetV3-Small ocupó 5,97 MB frente a 15,64 MB de EfficientNet-B0, 44,80 MB de ResNet-18 y 537,20 MB de VGG-16. Así, MobileNetV3-Small utilizó aproximadamente 61,8\,\% menos espacio que EfficientNet-B0 a costa de 1,85 puntos de exactitud. La CNN sencilla fue la de menor tamaño absoluto (0,38 MB), pero su rendimiento predictivo fue significativamente inferior en términos descriptivos. En la Figura~\ref{fig:eficiencia} se comparan el tamaño y la latencia promedio obtenida al dividir el tiempo total de prueba por 2\,328.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{fig_4_eficiencia.png}
+\caption{Relación entre tamaño de pesos y exactitud (izquierda), y tiempo promedio por imagen en el procesamiento del test (derecha). Los tiempos incluyen el recorrido por lotes y no son una medición directa en hardware embebido.}\label{fig:eficiencia}
+\end{figure}
+
+La comparación de tiempo de entrenamiento también depende de las condiciones del entorno compartido de Colab. Los valores de 233--237 s de MobileNetV3-Small, ResNet-18 y EfficientNet-B0 son cercanos; por ello no conviene inferir una diferencia arquitectónica estable a partir de una ejecución única.
+
+\section{Discusión}
+\subsection{Valor del preentrenamiento}
+Las cuatro redes preentrenadas alcanzaron más de 93\,\% de exactitud con solo tres épocas de entrenamiento del clasificador. El resultado es compatible con la idea de que las características visuales aprendidas en ImageNet son reutilizables para reconocer materiales y formas en imágenes de residuos. La CNN sencilla aprendió desde cero y mejoró entre épocas, pero tuvo menor desempeño bajo el mismo presupuesto temporal. Dado que la base es desbalanceada, la diferencia de F1 macro (58,77\,\% frente a 94,98\,\% de EfficientNet-B0) es especialmente informativa.
+
+\subsection{Elección de arquitectura según restricciones}
+Si la prioridad es maximizar exactitud y F1 macro en este conjunto, EfficientNet-B0 es la selección empírica más favorable. Si el almacenamiento de pesos es una restricción mayor, MobileNetV3-Small ofrece un perfil atractivo (5,97 MB y 94,24\,\% de exactitud). ResNet-18 mantiene un rendimiento competitivo, mientras que VGG-16 exige considerablemente más almacenamiento. La selección para una cinta transportadora u otro equipo debe considerar también tiempos extremo a extremo, consumo energético, tolerancia a suciedad y tasa de cuadros medida en el equipo real; estas variables no se midieron en el presente estudio.
+
+\subsection{Errores, validez y limitaciones}
+La similitud visual entre plásticos y vidrios claros, reflejos metálicos y el desbalance por clase son explicaciones plausibles de las confusiones observadas, aunque el experimento no realizó una prueba causal de tales factores. El preprocesamiento uniforme favorece una comparación homogénea, pero no se evaluaron cambios de iluminación, oclusión, imágenes capturadas en Cusco ni objetos superpuestos. El diseño incluye una partición estratificada con una semilla fija y solo una corrida por arquitectura; no incorpora validación cruzada, intervalos de confianza comparativos ni ensayos de sensibilidad. Tampoco se entrenaron las capas congeladas, por lo que los resultados no cuantifican el beneficio de \textit{fine-tuning} completo. Finalmente, los tamaños de los modelos originales provienen del registro del artículo anterior, mientras que las métricas de desempeño y tiempo se actualizaron con la ejecución reciente.
+
+\section{Conclusiones y trabajo futuro}
+Bajo un protocolo común de tres épocas, 15\,515 imágenes y 12 clases, EfficientNet-B0 fue la mejor de las cinco arquitecturas por rendimiento predictivo, con 96,09\,\% de exactitud y 94,98\,\% de F1 macro. MobileNetV3-Small fue la alternativa preentrenada más compacta, con 5,97 MB y exactitud de 94,24\,\%; este contraste ilustra que el criterio de selección debe combinar desempeño y recursos disponibles. La CNN propia alcanzó 66,58\,\% de exactitud y presentó dificultades en categorías menos representadas, mientras que los extractores congelados lograron resultados sustancialmente mejores con la misma cantidad de épocas. Los reportes por clase indican que \textit{plastic}, \textit{white-glass} y \textit{metal} merecen estudios adicionales.
+
+Como siguientes pasos se propone: repetir el entrenamiento con varias semillas; comparar entrenamiento congelado y \textit{fine-tuning}; aplicar estrategias de balanceo y aumento de datos; exportar matrices de confusión de MobileNetV3-Small y EfficientNet-B0; y evaluar latencia y robustez en hardware real con imágenes de residuos recolectadas en condiciones operativas. Una futura extensión hacia detección de múltiples objetos requiere datos anotados con cajas o máscaras, distintos de las etiquetas de clasificación utilizadas aquí.
+
+\section*{Reproducibilidad y origen de las figuras}
+Los números proceden del notebook \texttt{Copia\_de\_06\_Comparacion\_Modelos\_CNN\_ipynb.ipynb} y de la tabla de cinco modelos corregida en Colab. Las Figuras 1--3 de métricas, convergencia y F1 por clase se recrearon exclusivamente a partir de los valores reportados por esas salidas; las matrices de confusión corresponden a imágenes exportadas del notebook. Se acompaña un CSV de métricas globales, otro de evolución por época y otro de métricas por clase, así como el proyecto LaTeX editable.
+
+\begin{thebibliography}{11}
+\bibitem{pan2010} S. J. Pan y Q. Yang, ``A survey on transfer learning,'' \emph{IEEE Trans. Knowledge and Data Engineering}, vol. 22, no. 10, pp. 1345--1359, 2010.
+\bibitem{deng2009} J. Deng \emph{et al.}, ``ImageNet: A large-scale hierarchical image database,'' in \emph{Proc. CVPR}, 2009, pp. 248--255.
+\bibitem{yang2016} M. Yang y G. Thung, ``Classification of trash for recyclability status,'' \emph{Stanford CS229 Project Report}, 2016.
+\bibitem{proenca2020} P. F. Proença y P. Simões, ``TACO: Trash annotations in context for litter detection,'' arXiv:2003.06975, 2020.
+\bibitem{he2016} K. He, X. Zhang, S. Ren y J. Sun, ``Deep residual learning for image recognition,'' in \emph{Proc. CVPR}, 2016, pp. 770--778.
+\bibitem{simonyan2015} K. Simonyan y A. Zisserman, ``Very deep convolutional networks for large-scale image recognition,'' in \emph{ICLR}, 2015.
+\bibitem{howard2019} A. Howard \emph{et al.}, ``Searching for MobileNetV3,'' in \emph{Proc. ICCV}, 2019, pp. 1314--1324.
+\bibitem{tan2019} M. Tan y Q. Le, ``EfficientNet: Rethinking model scaling for convolutional neural networks,'' in \emph{Proc. ICML}, 2019, pp. 6105--6114.
+\bibitem{paszke2019} A. Paszke \emph{et al.}, ``PyTorch: An imperative style, high-performance deep learning library,'' in \emph{NeurIPS}, 2019.
+\bibitem{kingma2015} D. P. Kingma y J. Ba, ``Adam: A method for stochastic optimization,'' in \emph{ICLR}, 2015.
+\end{thebibliography}
+\end{document}
